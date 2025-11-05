@@ -1,0 +1,227 @@
+---------------------------------------------------------------------
+-- EdwBI.Accounting_GLBalances.sqlx Loading script using Dataform
+---------------------------------------------------------------------
+config {
+  type: "incremental",
+  schema: "EdwBI",
+  tags: ["Finance-OracleDetail_Demo"],
+  uniqueKey: ["GLBalanceKey"],
+
+  assertions:{
+    uniqueKey: ["GLBalanceKey"],
+    nonNull:["GLBalanceKey"],
+  }
+}
+
+with ffv as (
+  select 
+    flex_value as LocationCode,
+    cast(attribute16 as string) as LegalEntityNumber
+  from ${ref("OracleEbs-FND_FLEX_VALUES")} 
+  where flex_value_set_id = 1002610
+)
+
+SELECT
+  CAST(glb.CUSTOMER_ID AS INT64) AS CUSTOMER_ID,
+  cast(glb.ParentSystemId as int64) as ParentSystemId,
+  cast(glb.SystemId as int64) as SystemId,
+  cast(glb.GLBalanceKey as string) as GLBalanceKey,
+  cast(glb.LedgerId as INT64) as LedgerId,
+  cast(glb.CodeCombinationId as numeric) as CodeCombinationId,
+  cast(glb.PeriodName as string) as PeriodName,
+  cast(glb.ActualFlag as string) as ActualFlag,
+  cast(glb.LastUpdateDate as datetime) as LastUpdateDate,
+  cast(glb.LastUpdatedBy as numeric) as LastUpdatedBy,
+  cast(glb.TranslatedFlag as string) as TranslatedFlag,
+  cast(glb.RevaluationStatus as string) as RevaluationStatus,
+  cast(glb.PeriodType as string) as PeriodType,
+  cast(glb.PeriodYear as numeric) as PeriodYear,
+  cast(glb.PeriodNum as numeric) as PeriodNum,
+  cast(glb.TransactionCurrency as string) as TransactionCurrency,
+
+  cast(glb.TransCurrPeriodNetDr as numeric) as TransCurrPeriodNetDr,
+  cast(glb.TransCurrPeriodNetCr as numeric) as TransCurrPeriodNetCr,
+  cast(glb.TransCurrPeriodNet as numeric) as TransCurrPeriodNet,
+  cast(glb.TransCurrBeginBalanceDr as numeric) as TransCurrBeginBalanceDr,
+  cast(glb.TransCurrBeginBalanceCr as numeric) as TransCurrBeginBalanceCr,
+  cast(glb.TransCurrOpeningBalance as numeric) as TransCurrOpeningBalance,
+  cast(glb.TransCurrEndingBalance as numeric) as TransCurrEndingBalance,
+  cast(glb.TransCurrQuarterToDateDr as numeric) as TransCurrQuarterToDateDr,
+  cast(glb.TransCurrQuarterToDateCr as numeric) as TransCurrQuarterToDateCr,
+  cast(glb.TransCurrQuarterToDate as numeric) as TransCurrQuarterToDate,
+
+  -- Window functions also need casting to NUMERIC
+  cast(sum(glb.TransCurrPeriodNetDr) over (
+    partition by glb.LedgerId, glb.CodeCombinationId, glb.TransactionCurrency, glb.PeriodYear, glb.ActualFlag
+    order by glb.PeriodYear, glb.PeriodNum
+  ) as numeric) as TransCurrYearToDateDr,
+
+  cast(sum(glb.TransCurrPeriodNetCr) over (
+    partition by glb.LedgerId, glb.CodeCombinationId, glb.TransactionCurrency, glb.PeriodYear, glb.ActualFlag
+    order by glb.PeriodYear, glb.PeriodNum
+  ) as numeric) as TransCurrYearToDateCr,
+
+  cast(sum(glb.TransCurrPeriodNet) over (
+    partition by glb.LedgerId, glb.CodeCombinationId, glb.TransactionCurrency, glb.PeriodYear, glb.ActualFlag
+    order by glb.PeriodYear, glb.PeriodNum
+  ) as numeric) as TransCurrYearToDate,
+
+  cast(glb.LedgerCurrency as string) as LedgerCurrency,
+  cast(glb.LedgerCurrPeriodNetDr as numeric) as LedgerCurrPeriodNetDr,
+  cast(glb.LedgerCurrPeriodNetCr as numeric) as LedgerCurrPeriodNetCr,
+  cast(glb.LedgerCurrPeriodNet as numeric) as LedgerCurrPeriodNet,
+  cast(glb.LedgerCurrBeginBalanceDr as numeric) as LedgerCurrBeginBalanceDr,
+  cast(glb.LedgerCurrBeginBalanceCr as numeric) as LedgerCurrBeginBalanceCr,
+  cast(glb.LedgerCurrOpeningBalance as numeric) as LedgerCurrOpeningBalance,
+  cast(glb.LedgerCurrEndingBalance as numeric) as LedgerCurrEndingBalance,
+  cast(glb.LedgerCurrQuarterToDateDr as numeric) as LedgerCurrQuarterToDateDr,
+  cast(glb.LedgerCurrQuarterToDateCr as numeric) as LedgerCurrQuarterToDateCr,
+  cast(glb.LedgerCurrQuarterToDate as numeric) as LedgerCurrQuarterToDate,
+
+  cast(sum(glb.LedgerCurrPeriodNetDr) over (
+    partition by glb.LedgerId, glb.CodeCombinationId, glb.TransactionCurrency, glb.PeriodYear, glb.ActualFlag
+    order by glb.PeriodYear, glb.PeriodNum
+  ) as numeric) as LedgerCurrYearToDateDr,
+
+  cast(sum(glb.LedgerCurrPeriodNetCr) over (
+    partition by glb.LedgerId, glb.CodeCombinationId, glb.TransactionCurrency, glb.PeriodYear, glb.ActualFlag
+    order by glb.PeriodYear, glb.PeriodNum
+  ) as numeric) as LedgerCurrYearToDateCr,
+
+  cast(sum(glb.LedgerCurrPeriodNet) over (
+    partition by glb.LedgerId, glb.CodeCombinationId, glb.TransactionCurrency, glb.PeriodYear, glb.ActualFlag
+    order by glb.PeriodYear, glb.PeriodNum
+  ) as numeric) as LedgerCurrYearToDate,
+
+  cast(glb.BudgetVersionId as numeric) as BudgetVersionId,
+  cast(glb.EncumbranceTypeId as numeric) as EncumbranceTypeId,
+  cast(glb.EncumbranceDocId as numeric) as EncumbranceDocId,
+  cast(glb.EncumbranceLineNum as numeric) as EncumbranceLineNum,
+
+  cast(cc.Location as string) as LocationCode,
+  cast(cc.Client as string) as ClientCode,
+  cast(cc.Department as string) as DepartmentCode,
+  cast(cc.Account as string) as AccountCode,
+  cast(cc.Intercompany as string) as IntercompanyCode,
+  cast(cc.Future2 as string) as FutureCode,
+  cast(ffv.LegalEntityNumber as string) as LegalEntity,
+
+  cast(glb.LoadBy as string) as LoadBy,
+  cast(glb.LoadDate as timestamp) as LoadDate,
+  cast(glb.LoadProcess as string) as LoadProcess,
+  cast(glb.CreateBy as string) as CreateBy,
+  cast(glb.CreateDate as timestamp) as CreateDate,
+  cast(glb.CreateProcess as string) as CreateProcess,
+  cast(glb.UpdateBy as string) as UpdateBy,
+  cast(glb.UpdateDate as timestamp) as UpdateDate,
+  cast(glb.UpdateProcess as string) as UpdateProcess,
+  cast(glb.InactiveInd as bool) as InactiveInd,
+  cast(glb.InactiveDate as timestamp) as InactiveDate,
+  cast(glb.InactiveReason as string) as InactiveReason
+
+FROM ${ref("Edw","Accounting_GLBalances")} AS glb
+LEFT JOIN ${ref("Edw","Accounting-CodeCombinations")} cc
+  ON glb.CodeCombinationId = cc.CodeCombinationId
+LEFT JOIN ffv
+  ON cc.Location = ffv.LocationCode
+WHERE glb.PeriodYear >= ifnull((SELECT MAX(PeriodYear) FROM ${self()}),0)
+
+
+-- ---------------------------------------------------------------------
+-- -- EdwBI.Accounting_GLBalances.sqlx Loading script using Dataform
+-- ---------------------------------------------------------------------
+-- config {
+--   type: "incremental",
+--   schema: "EdwBI",
+--   tags: ["Finance-OracleDetail_Demo"],
+--   uniqueKey: ["GLBalanceKey"],
+ 
+ 
+--   assertions:{
+--     uniqueKey: ["GLBalanceKey"],
+--     nonNull:["GLBalanceKey"],
+   
+--   }
+-- }
+
+-- with ffv as
+-- (
+-- select flex_value as LocationCode,
+-- attribute16 as LegalEntityNumber 
+-- from 
+-- 	${ref("OracleEbs-FND_FLEX_VALUES")} 
+--  WHERE flex_value_set_id = 1002610 --and InactiveInd = false 
+-- )
+
+-- SELECT
+-- glb.ParentSystemId,
+-- glb.SystemId,
+-- glb.GLBalanceKey,
+-- CAST(glb.LedgerId AS INT64) as LedgerId,
+-- glb.CodeCombinationId,
+-- glb.PeriodName,
+-- glb.ActualFlag,
+-- glb.LastUpdateDate,
+-- glb.LastUpdatedBy,
+-- glb.TranslatedFlag,
+-- glb.RevaluationStatus,
+-- glb.PeriodType,
+-- glb.PeriodYear,
+-- glb.PeriodNum,
+-- glb.TransactionCurrency,
+-- glb.TransCurrPeriodNetDr,
+-- glb.TransCurrPeriodNetCr,
+-- glb.TransCurrPeriodNet,
+-- glb.TransCurrBeginBalanceDr,
+-- glb.TransCurrBeginBalanceCr,
+-- glb.TransCurrOpeningBalance,
+-- glb.TransCurrEndingBalance,
+-- glb.TransCurrQuarterToDateDr,
+-- glb.TransCurrQuarterToDateCr,
+-- glb.TransCurrQuarterToDate,
+-- sum(glb.TransCurrPeriodNetDr) over (partition by glb.LedgerId,glb.CodeCombinationId,glb.TransactionCurrency,glb.PeriodYear,glb.ActualFlag order by glb.PeriodYear,glb.PeriodNum) TransCurrYearToDateDr,
+-- sum(glb.TransCurrPeriodNetCr) over (partition by glb.LedgerId,glb.CodeCombinationId,glb.TransactionCurrency,glb.PeriodYear,glb.ActualFlag order by glb.PeriodYear,glb.PeriodNum)TransCurrYearToDateCr,
+-- sum(glb.TransCurrPeriodNetCr) over (partition by glb.LedgerId,glb.CodeCombinationId,glb.TransactionCurrency,glb.PeriodYear,glb.ActualFlag order by glb.PeriodYear,glb.PeriodNum)TransCurrYearToDate,
+-- glb.LedgerCurrency,
+-- glb.LedgerCurrPeriodNetDr,
+-- glb.LedgerCurrPeriodNetCr,
+-- glb.LedgerCurrPeriodNet,
+-- glb.LedgerCurrBeginBalanceDr,
+-- glb.LedgerCurrBeginBalanceCr,
+-- glb.LedgerCurrOpeningBalance,
+-- glb.LedgerCurrEndingBalance,
+-- glb.LedgerCurrQuarterToDateDr,
+-- glb.LedgerCurrQuarterToDateCr,
+-- glb.LedgerCurrQuarterToDate,
+-- sum(glb.LedgerCurrPeriodNetDr) over (partition by glb.LedgerId,glb.CodeCombinationId,glb.TransactionCurrency,glb.PeriodYear,glb.ActualFlag order by glb.PeriodYear,glb.PeriodNum) LedgerCurrYearToDateDr,
+-- sum(glb.LedgerCurrPeriodNetCr) over (partition by glb.LedgerId,glb.CodeCombinationId,glb.TransactionCurrency,glb.PeriodYear,glb.ActualFlag order by glb.PeriodYear,glb.PeriodNum) LedgerCurrYearToDateCr,
+-- sum(LedgerCurrPeriodNet) over (partition by glb.LedgerId,glb.CodeCombinationId,glb.TransactionCurrency,glb.PeriodYear,glb.ActualFlag order by glb.PeriodYear,glb.PeriodNum) LedgerCurrYearToDate,
+-- glb.BudgetVersionId,
+-- glb.EncumbranceTypeId,
+-- glb.EncumbranceDocId,
+-- glb.EncumbranceLineNum,
+-- cc.Location as LocationCode,
+-- cc.Client as ClientCode,
+-- cc.Department as DepartmentCode,
+-- cc.Account as AccountCode,
+-- cast(cc.Intercompany as string) as IntercompanyCode,
+-- cast(cc.Future2  as string) as FutureCode,
+-- cast(ffv.LegalEntityNumber  as string) as LegalEntity,
+-- glb.LoadBy,
+-- glb.LoadDate,
+-- glb.LoadProcess,
+-- glb.CreateBy,
+-- glb.CreateDate,
+-- glb.CreateProcess,
+-- glb.UpdateBy,
+-- glb.UpdateDate,
+-- glb.UpdateProcess,
+-- glb.InactiveInd,
+-- glb.InactiveDate,
+-- glb.InactiveReason 
+-- FROM
+-- ${ref("Edw","Accounting_GLBalances")} AS glb left outer join ${ref("Edw","Accounting-CodeCombinations")} cc
+-- on glb.codecombinationid=cc.codecombinationid --and cc.InactiveInd=false
+--  left outer join ffv on cc.Location=ffv.LocationCode
+-- where 
+-- PeriodYear >= ifnull((SELECT MAX(PeriodYear) FROM ${self()}),0)
